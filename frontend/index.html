@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Luminary</title>
+  <link rel="stylesheet" href="static/css/main.css"/>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-logo">Luminary</div>
+    <div class="navbar-search">
+      <span style="color:var(--text-muted)">🔍</span>
+      <input id="searchInput" type="text" placeholder="Search"
+             onkeydown="if(event.key==='Enter') doSearch()"/>
+    </div>
+    <div class="navbar-icons">
+      <button class="navbar-icon" onclick="showUploadModal()" title="New post">➕</button>
+      <button class="navbar-icon" onclick="window.location.href='profile.html?u='+getUser()?.username"
+              title="Profile">
+        <div id="navAvatar" style="width:28px;height:28px;border-radius:50%;
+             background:linear-gradient(135deg,#833ab4,#fd1d1d,#fcb045);
+             display:flex;align-items:center;justify-content:center;
+             color:#fff;font-size:13px;font-weight:700"></div>
+      </button>
+      <button class="navbar-icon" id="themeBtn" onclick="toggleTheme()">☀️</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <!-- Feed column -->
+    <div class="feed">
+
+      <!-- Stories bar -->
+      <div class="stories-bar" id="storiesBar">
+        <!-- Add story -->
+        <div class="story-item" onclick="showStoryUpload()">
+          <div class="story-ring add-new">＋</div>
+          <span class="story-username">Your story</span>
+        </div>
+      </div>
+
+      <!-- Post feed -->
+      <div id="feedLoader" class="loader"><div class="spinner"></div></div>
+      <div id="feedPosts"></div>
+      <div id="feedEmpty" class="empty" style="display:none">
+        <div class="empty-icon">📸</div>
+        <h3>No posts yet</h3>
+        <p>Follow people to see their photos.</p>
+      </div>
+      <div id="exploreHint" style="display:none;text-align:center;padding:16px">
+        <button class="btn btn-primary" onclick="loadExplore()">
+          Explore all posts
+        </button>
+      </div>
+    </div>
+
+    <!-- Right sidebar -->
+    <aside class="sidebar">
+      <div id="sidebarProfile"></div>
+      <br/>
+      <div class="sidebar-section-title">
+        <span>Suggestions for you</span>
+        <a onclick="window.location.href='profile.html'">See all</a>
+      </div>
+      <div id="suggestions"></div>
+
+      <br/>
+      <div class="sidebar-section-title">
+        <span>Trending</span>
+      </div>
+      <div id="trending"></div>
+    </aside>
+  </div>
+
+  <!-- Upload post modal -->
+  <div class="modal-overlay" id="uploadModal"
+       style="display:none" onclick="closeUploadModal(event)">
+    <div class="modal">
+      <div class="modal-header">
+        <span>New post</span>
+        <button class="modal-close" onclick="document.getElementById('uploadModal').style.display='none'">✕</button>
+      </div>
+      <div id="uploadStep1">
+        <div class="upload-drop" onclick="document.getElementById('fileInput').click()">
+          <div style="font-size:48px;margin-bottom:12px">🖼</div>
+          <p style="color:var(--text-muted);font-size:14px">
+            Click to select photo
+          </p>
+        </div>
+        <input type="file" id="fileInput" accept="image/*"
+               style="display:none" onchange="previewFile(this)"/>
+      </div>
+      <div id="uploadStep2" style="display:none;padding:16px">
+        <img id="uploadPreview" class="upload-preview" src="" alt="preview"
+             style="margin-bottom:16px"/>
+        <div class="form-group" style="margin-bottom:8px">
+          <input id="uploadCaption" type="text"
+                 placeholder="Write a caption... use #hashtags"/>
+        </div>
+        <div class="form-group" style="margin-bottom:16px">
+          <input id="uploadLocation" type="text" placeholder="Add location"/>
+        </div>
+        <button class="btn btn-primary" style="width:100%"
+                onclick="submitPost()">Share</button>
+        <div class="form-error" id="uploadError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload story modal -->
+  <div class="modal-overlay" id="storyModal"
+       style="display:none" onclick="closeStoryModal(event)">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Add to story</span>
+        <button class="modal-close"
+                onclick="document.getElementById('storyModal').style.display='none'">✕</button>
+      </div>
+      <div id="storyStep1">
+        <div class="upload-drop" onclick="document.getElementById('storyFileInput').click()">
+          <div style="font-size:48px;margin-bottom:12px">📸</div>
+          <p style="color:var(--text-muted);font-size:14px">
+            Select photo for story
+          </p>
+          <p style="color:var(--text-muted);font-size:12px;margin-top:4px">
+            Disappears after 24 hours
+          </p>
+        </div>
+        <input type="file" id="storyFileInput" accept="image/*"
+               style="display:none" onchange="previewStory(this)"/>
+      </div>
+      <div id="storyStep2" style="display:none;padding:16px">
+        <img id="storyPreview" class="upload-preview" src="" alt="preview"
+             style="margin-bottom:16px"/>
+        <div class="form-group" style="margin-bottom:16px">
+          <input id="storyCaption" type="text" placeholder="Add a caption..."/>
+        </div>
+        <button class="btn btn-primary" style="width:100%"
+                onclick="submitStory()">Add to story</button>
+        <div class="form-error" id="storyError"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Story viewer -->
+  <div id="storyViewer" class="story-viewer" style="display:none">
+    <div class="story-progress"><div class="story-progress-bar" id="storyProgressBar"></div></div>
+    <div class="story-viewer-user">
+      <div id="storyViewerAvatar"
+           style="width:36px;height:36px;border-radius:50%;background:#333;
+                  display:flex;align-items:center;justify-content:center;
+                  color:#fff;font-weight:700"></div>
+      <span id="storyViewerName" style="font-weight:600;font-size:14px"></span>
+    </div>
+    <button class="story-viewer-close"
+            onclick="closeStoryViewer()">✕</button>
+    <img id="storyViewerImg" class="story-viewer-img" src="" alt="story"/>
+    <div class="story-viewer-caption" id="storyViewerCaption"></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="static/js/api.js"></script>
+  <script>
+    if (!isLoggedIn()) window.location.href = "login.html";
+    initTheme();
+
+    const user   = getUser();
+    const params = new URLSearchParams(window.location.search);
+    const tag    = params.get("tag");
+
+    // Set nav avatar
+    if (user) {
+      document.getElementById("navAvatar").textContent =
+        (user.display_name || user.username)[0].toUpperCase();
+    }
+
+    // --- Sidebar profile -------------
+    async function loadSidebarProfile() {
+      const [, profile] = await apiGetProfile(user.username);
+      document.getElementById("sidebarProfile").innerHTML = `
+        <div class="sidebar-profile">
+          ${avatarHTML(profile, 56)}
+          <div class="sidebar-profile-info">
+            <div class="sidebar-username"
+                 onclick="window.location.href='profile.html?u=${profile.username}'">
+              ${profile.username}
+            </div>
+            <div class="sidebar-display">${profile.display_name || ""}</div>
+          </div>
+          <button class="btn-text" onclick="logout()">Log out</button>
+        </div>`;
+    }
+
+    // --- Feed ||||||||||||||
+    async function loadFeed() {
+      document.getElementById("feedLoader").style.display = "flex";
+
+      let posts = [];
+
+      if (tag) {
+        const [, data] = await apiSearchHashtag(tag);
+        posts = Array.isArray(data) ? data : [];
+        document.title = `#${tag} — Luminary`;
+      } else {
+        const [, data] = await apiHomeFeed();
+        posts = Array.isArray(data) ? data : [];
+
+        // If no posts in home feed, show explore hint
+        if (!posts.length) {
+          document.getElementById("exploreHint").style.display = "block";
+        }
+      }
+
+      document.getElementById("feedLoader").style.display = "none";
+
+      if (!posts.length) {
+        document.getElementById("feedEmpty").style.display = "block";
+        return;
+      }
+
+      document.getElementById("feedPosts").innerHTML =
+        posts.map(postCardHTML).join("");
+    }
+
+    async function loadExplore() {
+      document.getElementById("exploreHint").style.display  = "none";
+      document.getElementById("feedEmpty").style.display    = "none";
+      document.getElementById("feedLoader").style.display   = "flex";
+      const [, posts] = await apiExploreFeed();
+      document.getElementById("feedLoader").style.display   = "none";
+      if (!Array.isArray(posts) || !posts.length) {
+        document.getElementById("feedEmpty").style.display  = "block";
+        return;
+      }
+      document.getElementById("feedPosts").innerHTML = posts.map(postCardHTML).join("");
+    }
+
+    // --- Stories ---------------------
+    async function loadStories() {
+      const [, stories] = await apiStoryFeed();
+      const bar = document.getElementById("storiesBar");
+
+      if (!Array.isArray(stories) || !stories.length) return;
+
+      // Group by owner
+      const byUser = {};
+      stories.forEach(s => {
+        if (!byUser[s.owner.username]) byUser[s.owner.username] = [];
+        byUser[s.owner.username].push(s);
+      });
+
+      Object.entries(byUser).forEach(([uname, storyList]) => {
+        const owner = storyList[0].owner;
+        const div   = document.createElement("div");
+        div.className = "story-item";
+        div.innerHTML = `
+          <div class="story-ring">
+            <div class="story-avatar" style="background:linear-gradient(135deg,#833ab4,#fd1d1d)">
+              ${owner.avatar_url
+                ? `<img src="${owner.avatar_url}" onerror="this.style.display='none'"/>`
+                : (owner.display_name || owner.username)[0].toUpperCase()}
+            </div>
+          </div>
+          <span class="story-username">${owner.username}</span>`;
+        div.onclick = () => viewStory(storyList[0]);
+        bar.appendChild(div);
+      });
+    }
+
+    let storyTimer = null;
+
+    function viewStory(story) {
+      const viewer = document.getElementById("storyViewer");
+      document.getElementById("storyViewerImg").src        = story.image_url;
+      document.getElementById("storyViewerCaption").textContent = story.caption || "";
+      document.getElementById("storyViewerName").textContent    =
+        story.owner.display_name || story.owner.username;
+      document.getElementById("storyViewerAvatar").textContent  =
+        (story.owner.display_name || story.owner.username)[0].toUpperCase();
+
+      // Reset progress bar
+      const bar = document.getElementById("storyProgressBar");
+      bar.style.animation = "none";
+      bar.offsetHeight;   // reflow
+      bar.style.animation = "";
+
+      viewer.style.display = "flex";
+
+      if (storyTimer) clearTimeout(storyTimer);
+      storyTimer = setTimeout(closeStoryViewer, 5000);
+    }
+
+    function closeStoryViewer() {
+      document.getElementById("storyViewer").style.display = "none";
+      if (storyTimer) clearTimeout(storyTimer);
+    }
+
+    // --- Suggestions -----------------
+    async function loadSuggestions() {
+      const [, data] = await apiSuggestions();
+      const el = document.getElementById("suggestions");
+      if (!Array.isArray(data) || !data.length) {
+        el.innerHTML = `<p style="font-size:13px;color:var(--text-muted)">
+          No suggestions yet.</p>`;
+        return;
+      }
+      el.innerHTML = data.slice(0, 5).map(u => `
+        <div class="suggest-item">
+          ${avatarHTML(u, 32)}
+          <div class="suggest-info">
+            <div class="suggest-username"
+                 onclick="window.location.href='profile.html?u=${u.username}'">
+              ${u.username}
+            </div>
+            <div class="suggest-sub">Suggested for you</div>
+          </div>
+          <button class="follow-link" onclick="quickFollow('${u.username}', this)">
+            Follow
+          </button>
+        </div>`).join("");
+    }
+
+    async function quickFollow(username, btn) {
+      const [, data] = await apiFollow(username);
+      btn.textContent  = data.following ? "Following" : "Follow";
+      btn.style.color  = data.following ? "var(--text-muted)" : "var(--accent)";
+    }
+
+    // --- Trending --------------------
+    async function loadTrending() {
+      const [, data] = await apiTrending();
+      const el = document.getElementById("trending");
+      if (!Array.isArray(data) || !data.length) {
+        el.innerHTML = `<p style="font-size:13px;color:var(--text-muted)">
+          No trending tags yet.</p>`;
+        return;
+      }
+      el.innerHTML = data.slice(0, 8).map(t => `
+        <div style="padding:4px 0;cursor:pointer"
+             onclick="window.location.href='index.html?tag=${t.tag}'">
+          <span style="font-size:14px;font-weight:600;color:var(--accent)">#${t.tag}</span>
+          <span style="font-size:12px;color:var(--text-muted);margin-left:8px">
+            ${t.count} post${t.count !== 1 ? "s" : ""}
+          </span>
+        </div>`).join("");
+    }
+
+    // --- Upload post -----------------
+    let uploadFile = null;
+
+    function showUploadModal() {
+      document.getElementById("uploadModal").style.display = "flex";
+      document.getElementById("uploadStep1").style.display = "block";
+      document.getElementById("uploadStep2").style.display = "none";
+      document.getElementById("uploadError").textContent   = "";
+    }
+
+    function closeUploadModal(e) {
+      if (e.target.id === "uploadModal")
+        document.getElementById("uploadModal").style.display = "none";
+    }
+
+    function previewFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      uploadFile = file;
+      const url  = URL.createObjectURL(file);
+      document.getElementById("uploadPreview").src = url;
+      document.getElementById("uploadStep1").style.display = "none";
+      document.getElementById("uploadStep2").style.display = "block";
+    }
+
+    async function submitPost() {
+      if (!uploadFile) return;
+      const caption  = document.getElementById("uploadCaption").value.trim();
+      const location = document.getElementById("uploadLocation").value.trim();
+      const err      = document.getElementById("uploadError");
+      err.textContent = "";
+
+      const [status, data] = await apiUploadPost(uploadFile, caption, location);
+      if (status === 201) {
+        document.getElementById("uploadModal").style.display = "none";
+        document.getElementById("feedPosts")
+          .insertAdjacentHTML("afterbegin", postCardHTML(data));
+        document.getElementById("feedEmpty").style.display    = "none";
+        document.getElementById("exploreHint").style.display  = "none";
+        uploadFile = null;
+        showToast("Post shared!", "success");
+      } else {
+        err.textContent = data.detail || "Upload failed.";
+      }
+    }
+
+    // --- Upload story ----------------
+    let storyFile = null;
+
+    function showStoryUpload() {
+      document.getElementById("storyModal").style.display  = "flex";
+      document.getElementById("storyStep1").style.display  = "block";
+      document.getElementById("storyStep2").style.display  = "none";
+      document.getElementById("storyError").textContent    = "";
+    }
+
+    function closeStoryModal(e) {
+      if (e.target.id === "storyModal")
+        document.getElementById("storyModal").style.display = "none";
+    }
+
+    function previewStory(input) {
+      const file = input.files[0];
+      if (!file) return;
+      storyFile  = file;
+      const url  = URL.createObjectURL(file);
+      document.getElementById("storyPreview").src = url;
+      document.getElementById("storyStep1").style.display = "none";
+      document.getElementById("storyStep2").style.display = "block";
+    }
+
+    async function submitStory() {
+      if (!storyFile) return;
+      const caption = document.getElementById("storyCaption").value.trim();
+      const err     = document.getElementById("storyError");
+      err.textContent = "";
+
+      const [status, data] = await apiUploadStory(storyFile, caption);
+      if (status === 201) {
+        document.getElementById("storyModal").style.display = "none";
+        storyFile = null;
+        showToast("Story added! Visible for 24 hours.", "success");
+        loadStories();
+      } else {
+        err.textContent = data.detail || "Upload failed.";
+      }
+    }
+
+    // --- Search ----====
+    function doSearch() {
+      const q = document.getElementById("searchInput").value.trim();
+      if (q) window.location.href =
+        `index.html?tag=${encodeURIComponent(q.replace("#", ""))}`;
+    }
+
+    // --- Init ||||||||||||||
+    loadSidebarProfile();
+    loadFeed();
+    loadStories();
+    loadSuggestions();
+    loadTrending();
+  </script>
+</body>
+</html>
